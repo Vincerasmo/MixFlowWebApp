@@ -35,7 +35,7 @@ namespace MixFlowWebApp.Services
         }
 
         /// Create a new organizer explicitly (returns entity).
-        public async Task<Organizer?> CreateOrganizerAsync(string userId, string fullName, string email)
+        public async Task<Organizer?> CreateOrganizerAsync(string userId, string fullName, string email, string? passwordHash = null)
         {
             // Prevent duplicates
             var existing = await _context.Organizers
@@ -48,6 +48,7 @@ namespace MixFlowWebApp.Services
                 UserId = userId,
                 FullName = fullName,
                 Email = email,
+                PasswordHash = passwordHash,
                 CreatedAt = DateTime.UtcNow
             };
 

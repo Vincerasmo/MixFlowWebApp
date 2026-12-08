@@ -9,6 +9,7 @@ using MixFlowWebApp.Mappings;
 using MixFlowWebApp.Services;
 using System.Text;
 using System.Text.Json.Serialization;
+using System.Threading.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -111,6 +112,29 @@ builder.Services.AddCors(options =>
     });
 });
 
+// Rate limiting for the auth endpoints (applied via [EnableRateLimiting("Auth")] on
+// AuthController): 5 attempts per minute per IP, no queueing. Fixed-window per IP so
+// one attacker can't lock out (or flood) everyone else.
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.OnRejected = async (context, cancellationToken) =>
+    {
+        context.HttpContext.Response.ContentType = "application/json";
+        await context.HttpContext.Response.WriteAsJsonAsync(
+            new { error = "Too many attempts. Please wait a minute and try again." }, cancellationToken);
+    };
+
+    options.AddPolicy("Auth", httpContext => RateLimitPartition.GetFixedWindowLimiter(
+        partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        factory: _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 5,
+            Window = TimeSpan.FromMinutes(1),
+            QueueLimit = 0
+        }));
+});
+
 var app = builder.Build();
 
 
@@ -123,6 +147,8 @@ app.UseCors("FrontendPolicy");
 
 app.UseAuthentication();
 app.UseAuthorization();
+
+app.UseRateLimiter();
 
 app.MapControllers();
 

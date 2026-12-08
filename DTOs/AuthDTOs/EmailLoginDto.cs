@@ -5,8 +5,11 @@ namespace MixFlowWebApp.DTOs.AuthDTOs
     public class EmailLoginDto
     {
         [Required(ErrorMessage = "Email is required.")]
-        [RegularExpression(@"^[A-Za-z0-9._%+-]+@gmail\.com$",
-            ErrorMessage = "Email must be a valid @gmail.com address.")]
+        [RegularExpression(@"^[^\s@]+@[^\s@]+\.[^\s@]+$",
+            ErrorMessage = "Email must be a valid email address.")]
         public string Email { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Password is required.")]
+        public string Password { get; set; } = string.Empty;
     }
 }

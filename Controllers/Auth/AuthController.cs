@@ -1,14 +1,19 @@
 ﻿using AutoMapper;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using MixFlowWebApp.DTOs.AuthDTOs;
 using MixFlowWebApp.DTOs.OrganizerDTOs;
 using MixFlowWebApp.Interfaces.Services;
 using MixFlowWebApp.Interfaces.Services.Auth;
+using MixFlowWebApp.Services;
+using System.Text.RegularExpressions;
 
 namespace MixFlowWebApp.Controllers.Auth
 {
     [ApiController]
     [Route("api/auth")]
+    // Rate-limited per IP (see Program.cs) so login/signup can't be brute-forced.
+    [EnableRateLimiting("Auth")]
     public class AuthController : ControllerBase
     {
         private readonly IOrganizerService _organizerService;
@@ -79,23 +84,27 @@ namespace MixFlowWebApp.Controllers.Auth
             });
         }
 
-        /// Convenience login by email only. No password, no verification of any kind —
-        /// anyone who knows an organizer's email can log in as them.
+        /// Log in with email + password. The password is verified against the stored
+        /// PBKDF2 hash — knowing someone's email alone no longer grants a token.
+        /// Unknown email, wrong password, and legacy accounts with no password set
+        /// all fail with the same generic 401, so the response doesn't reveal
+        /// whether an account exists. (Legacy/Gmail-Google accounts sign in via
+        /// Google instead, which matches organizers by email.)
         [HttpPost("email-login")]
         public async Task<ActionResult<AuthResponseDto>> EmailLogin([FromBody] EmailLoginDto dto)
         {
-            if (string.IsNullOrWhiteSpace(dto.Email))
-                return BadRequest(new { error = "Email is required" });
+            if (string.IsNullOrWhiteSpace(dto.Email) || string.IsNullOrWhiteSpace(dto.Password))
+                return BadRequest(new { error = "Email and password are required" });
 
-            var organizer = await _organizerService.GetOrganizerForLoginAsync(string.Empty, dto.Email);
+            var organizer = await _organizerService.GetOrganizerForLoginAsync(string.Empty, dto.Email.Trim());
 
-            if (organizer == null)
-                return NotFound(new { error = "No account found for this email. Please sign up first." });
+            if (organizer == null || !PasswordHashService.VerifyPassword(dto.Password, organizer.PasswordHash))
+            {
+                return Unauthorized(new { error = "Invalid email or password." });
+            }
 
             var token = _jwtService.GenerateToken(organizer);
             var organizerDto = _mapper.Map<OrganizerDto>(organizer);
-
-            _logger.LogWarning("Email-only login (no verification) used for organizer {OrganizerId}", organizer.OrganizerId);
 
             return Ok(new AuthResponseDto
             {
@@ -105,26 +114,33 @@ namespace MixFlowWebApp.Controllers.Auth
             });
         }
 
-        /// Convenience signup by email only. No password, no verification of any kind.
-        /// A UserId is still generated automatically since Organizer.UserId is required.
+        /// Signup with full name + email + password. Only the PBKDF2 hash of the
+        /// password is stored. A UserId is still generated automatically since
+        /// Organizer.UserId is required.
         [HttpPost("email-signup")]
         public async Task<ActionResult<AuthResponseDto>> EmailSignup([FromBody] EmailSignupDto dto)
         {
-            if (string.IsNullOrWhiteSpace(dto.Email) || string.IsNullOrWhiteSpace(dto.FullName))
-                return BadRequest(new { error = "Full name and email are required" });
+            if (string.IsNullOrWhiteSpace(dto.Email) || string.IsNullOrWhiteSpace(dto.FullName)
+                || string.IsNullOrWhiteSpace(dto.Password))
+                return BadRequest(new { error = "Full name, email, and password are required" });
+
+            if (dto.Password.Length < 8)
+                return BadRequest(new { error = "Password must be at least 8 characters." });
 
             var email = dto.Email.Trim();
+            var fullName = dto.FullName.Trim();
 
             // 🐛 FIX: this check lives here, in the method body, on purpose — not as a
             // [RegularExpression] on EmailSignupDto. A DataAnnotation only runs if
             // [ApiController]'s automatic model-validation pipeline actually fires for
             // this request; doing it explicitly here guarantees it runs every time,
             // with this app's normal { error: "..." } response shape.
-            if (!email.EndsWith("@gmail.com", StringComparison.OrdinalIgnoreCase))
-                return BadRequest(new { error = "Please use a @gmail.com email address." });
+            if (!Regex.IsMatch(email, @"^[^\s@]+@[^\s@]+\.[^\s@]+$"))
+                return BadRequest(new { error = "Please enter a valid email address." });
 
             var syntheticUserId = $"email-{Guid.NewGuid()}";
-            var organizer = await _organizerService.CreateOrganizerAsync(syntheticUserId, dto.FullName, email);
+            var organizer = await _organizerService.CreateOrganizerAsync(
+                syntheticUserId, fullName, email, PasswordHashService.HashPassword(dto.Password));
 
             if (organizer == null)
                 return Conflict(new { error = "An account with this email already exists. Please log in instead." });
@@ -132,7 +148,7 @@ namespace MixFlowWebApp.Controllers.Auth
             var token = _jwtService.GenerateToken(organizer);
             var organizerDto = _mapper.Map<OrganizerDto>(organizer);
 
-            _logger.LogWarning("Email-only signup (no verification) used for new organizer {OrganizerId}", organizer.OrganizerId);
+            _logger.LogInformation("New organizer {OrganizerId} signed up with email + password", organizer.OrganizerId);
 
             return Ok(new AuthResponseDto
             {

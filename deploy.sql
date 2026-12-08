@@ -467,6 +467,23 @@ BEGIN
     VALUES (N'20260904094018_SyncOrganizerPlayerFkBehavior', N'9.0.17');
 END;
 
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261208061055_AddPasswordHashToOrganizer'
+)
+BEGIN
+    ALTER TABLE [Organizers] ADD [PasswordHash] nvarchar(max) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261208061055_AddPasswordHashToOrganizer'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261208061055_AddPasswordHashToOrganizer', N'9.0.17');
+END;
+
 COMMIT;
 GO
 

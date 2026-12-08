@@ -9,6 +9,6 @@ namespace MixFlowWebApp.Interfaces.Services
 
         Task<Organizer?> GetOrganizerForLoginAsync(string userId, string email);
 
-        Task<Organizer?> CreateOrganizerAsync(string userId, string fullName, string email);
+        Task<Organizer?> CreateOrganizerAsync(string userId, string fullName, string email, string? passwordHash = null);
     }
 }
