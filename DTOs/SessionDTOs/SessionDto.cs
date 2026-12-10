@@ -9,6 +9,7 @@
         public TimeSpan EndTime { get; set; }
         public int NumberOfCourts { get; set; }
         public string Status { get; set; } = string.Empty;
+        public string PublicCode { get; set; } = string.Empty;
         public DateTime CreatedAt { get; set; }
         public int TotalMatchesPlayed { get; set; }
     }

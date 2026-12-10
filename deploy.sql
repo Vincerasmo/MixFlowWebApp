@@ -484,6 +484,39 @@ BEGIN
     VALUES (N'20261208061055_AddPasswordHashToOrganizer', N'9.0.17');
 END;
 
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210115143_AddSessionPublicCode'
+)
+BEGIN
+    ALTER TABLE [Sessions] ADD [PublicCode] nvarchar(32) NOT NULL CONSTRAINT [DF_Sessions_PublicCode] DEFAULT '';
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210115143_AddSessionPublicCode'
+)
+BEGIN
+    UPDATE [Sessions] SET [PublicCode] = REPLACE(CONVERT(varchar(36), NEWID()), '-', '') WHERE [PublicCode] IS NULL OR [PublicCode] = '';
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210115143_AddSessionPublicCode'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_Sessions_PublicCode] ON [Sessions] ([PublicCode]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210115143_AddSessionPublicCode'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261210115143_AddSessionPublicCode', N'9.0.17');
+END;
+
 COMMIT;
 GO
 

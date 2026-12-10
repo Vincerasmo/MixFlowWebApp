@@ -266,6 +266,11 @@ namespace MixFlowWebApp.Migrations
                     b.Property<int>("OrganizerId")
                         .HasColumnType("int");
 
+                    b.Property<string>("PublicCode")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
                     b.Property<DateTime>("SessionDate")
                         .HasColumnType("datetime2");
 
@@ -286,6 +291,9 @@ namespace MixFlowWebApp.Migrations
                     b.HasKey("SessionId");
 
                     b.HasIndex("OrganizerId");
+
+                    b.HasIndex("PublicCode")
+                        .IsUnique();
 
                     b.ToTable("Sessions");
                 });

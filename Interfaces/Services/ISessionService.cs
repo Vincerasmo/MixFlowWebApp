@@ -7,6 +7,7 @@ namespace MixFlowWebApp.Interfaces.Services
     {
         Task<Session> CreateSessionAsync(int organizerId, Session session);
         Task<Session?> GetSessionByIdAsync(int sessionId);
+        Task<Session?> GetSessionByPublicCodeAsync(string publicCode);
         Task<List<Session>> GetOrganizerSessionsAsync(int organizerId);
         Task<Session?> GetActiveSessionByOrganizerAsync(int organizerId);
         Task<bool> EndSessionAsync(int sessionId);

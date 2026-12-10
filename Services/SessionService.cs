@@ -27,6 +27,8 @@ namespace MixFlowWebApp.Services
         {
             session.OrganizerId = organizerId;
             session.Status = SessionStatus.Active;
+            if (string.IsNullOrWhiteSpace(session.PublicCode))
+                session.PublicCode = Guid.NewGuid().ToString("N");
             session.CreatedAt = DateTime.UtcNow;
             session.UpdatedAt = DateTime.UtcNow;
 
@@ -44,6 +46,21 @@ namespace MixFlowWebApp.Services
                     .ThenInclude(sp => sp.Player)
                 .Include(s => s.Matches)
                 .FirstOrDefaultAsync(s => s.SessionId == sessionId);
+        }
+
+        /// Get a session by its public code — the ONLY lookup the unauthenticated
+        /// public endpoints use, so the sequential SessionId is never accepted
+        /// (or revealed) there.
+        public async Task<Session?> GetSessionByPublicCodeAsync(string publicCode)
+        {
+            if (string.IsNullOrWhiteSpace(publicCode)) return null;
+
+            var code = publicCode.Trim();
+            return await _context.Sessions
+                .Include(s => s.SessionPlayers)
+                    .ThenInclude(sp => sp.Player)
+                .Include(s => s.Matches)
+                .FirstOrDefaultAsync(s => s.PublicCode == code);
         }
 
         public async Task<List<Session>> GetOrganizerSessionsAsync(int organizerId)

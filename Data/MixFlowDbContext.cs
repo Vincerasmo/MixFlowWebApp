@@ -34,6 +34,17 @@ public class MixFlowDbContext : DbContext
             .OnDelete(DeleteBehavior.Restrict);   // was Cascade
 
         // Session Relationships
+        // PublicCode: fixed-length (32) so it can carry a unique index, and unique
+        // because it is the lookup key for every public (unauthenticated) endpoint.
+        modelBuilder.Entity<Session>()
+            .Property(s => s.PublicCode)
+            .HasMaxLength(32)
+            .IsRequired();
+
+        modelBuilder.Entity<Session>()
+            .HasIndex(s => s.PublicCode)
+            .IsUnique();
+
         modelBuilder.Entity<Session>()
             .HasMany(s => s.SessionPlayers)
             .WithOne(sp => sp.Session)
